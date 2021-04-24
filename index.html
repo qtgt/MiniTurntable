@@ -142,6 +142,20 @@
 
         .check input { margin: 0 4px 0 0; vertical-align: -1px; }
 
+        .history-line {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #444;
+        }
+
+        .history-line #history-text { color: #222; }
+
+        button.small {
+            padding: 2px 8px;
+            font-size: 12px;
+            margin-left: 6px;
+        }
+
         .hint {
             margin-top: 8px;
             font-size: 12px;
@@ -169,6 +183,7 @@
             <button id="reset-btn">恢复默认</button>
             <label class="check"><input type="checkbox" id="remove-win"> 抽中后从列表里删掉</label>
         </div>
+        <div class="history-line">最近抽到：<span id="history-text">还没有记录</span><button id="clear-history-btn" class="small">清空记录</button></div>
         <div class="hint">选项会自动存在浏览器里，下次打开还在。最多别超过 20 个，太多了字会挤成一团。</div>
     </div>
 </div>
@@ -182,6 +197,8 @@
     var SIZE = 520;          // 画布的逻辑尺寸
     var HUB_RADIUS = 46;     // 中间按钮的半径
     var STORAGE_KEY = "mini-turntable-items";
+    var HISTORY_KEY = "mini-turntable-history";
+    var HISTORY_MAX = 6;     // 最近抽到的记 6 条就够了
 
     var canvas = document.getElementById("wheel");
     var ctx = canvas.getContext("2d");
@@ -191,6 +208,7 @@
     var removeWinBox = document.getElementById("remove-win");
 
     var items = [];
+    var pickHistory = [];         // 最近抽中的结果，新的在前面（别叫 history，会跟 window.history 撞上）
     var rotation = -Math.PI / 2;  // 转盘当前转过的角度（弧度）
     var spinning = false;
     var dpr = window.devicePixelRatio || 1;
@@ -227,6 +245,29 @@
             return saved;
         }
         return DEFAULT_ITEMS.slice();
+    }
+
+    function loadHistory() {
+        var saved = null;
+        try {
+            saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || "null");
+        } catch (err) {}
+        if (saved && saved.length) return saved;
+        return [];
+    }
+
+    function saveHistory() {
+        try {
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(pickHistory));
+        } catch (err) {}
+    }
+
+    function renderHistory() {
+        if (pickHistory.length === 0) {
+            document.getElementById("history-text").innerText = "还没有记录";
+        } else {
+            document.getElementById("history-text").innerText = pickHistory.join(" → ");
+        }
     }
 
     function setResult(text, isWin) {
@@ -413,6 +454,11 @@
         var name = items[winner];
         setResult("就决定是：" + name, true);
 
+        pickHistory.unshift(name);
+        if (pickHistory.length > HISTORY_MAX) pickHistory.length = HISTORY_MAX;
+        saveHistory();
+        renderHistory();
+
         if (removeWinBox.checked) {
             items.splice(winner, 1);
             textarea.value = items.join("\n");
@@ -465,11 +511,19 @@
         drawWheel();
     });
 
+    document.getElementById("clear-history-btn").addEventListener("click", function () {
+        pickHistory = [];
+        saveHistory();
+        renderHistory();
+    });
+
     window.addEventListener("resize", setupCanvas);
 
     (function init() {
         items = loadItems();
+        pickHistory = loadHistory();
         textarea.value = items.join("\n");
+        renderHistory();
         setupCanvas();
     })();
 </script>
